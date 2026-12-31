@@ -1,3 +1,0 @@
-{% extends "base.html" %}{% block content %}<h2>Fitness Programs</h2><div class="row g-3">
-{% for p in programs %}<div class="col-md-4"><div class="card p-3 h-100"><h5>{{ p.name }}</h5><p>{{ p.description }}</p><p><b>{{ p.duration_weeks }} weeks</b> · ₹{{ p.fee }}</p></div></div>
-{% empty %}<p>No programs added yet. Add programs through the Django admin panel.</p>{% endfor %}</div>{% endblock %}

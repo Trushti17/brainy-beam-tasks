@@ -10,7 +10,7 @@ def progress_list(request):
 
 @login_required
 def progress_add(request):
-    form = ProgressEntryForm(request.POST or None)
+    form = ProgressEntryForm(request.POST if request.method == "POST" else None)
     if form.is_valid():
         entry = form.save(commit=False)
         entry.member = request.user

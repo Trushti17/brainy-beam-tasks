@@ -1,0 +1,228 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from class_schedules.forms import FitnessClassForm
+from class_schedules.models import FitnessClass
+from fitness_programs.forms import FitnessProgramForm
+from fitness_programs.models import FitnessProgram
+from members.models import Member
+from progress.models import ProgressEntry
+from reservations.models import Reservation
+from trainers.models import Trainer
+
+
+User = get_user_model()
+
+
+class PublicPageTests(TestCase):
+    def test_home_and_catalog_pages_are_public(self):
+        for url_name in ("home", "program_list", "trainer_list", "class_list"):
+            with self.subTest(url_name=url_name):
+                response = self.client.get(reverse(url_name))
+                self.assertEqual(response.status_code, 200)
+
+
+class FormValidationTests(TestCase):
+    def test_required_program_and_class_fields_are_validated(self):
+        self.assertFalse(FitnessProgramForm({}).is_valid())
+        self.assertFalse(FitnessClassForm({}).is_valid())
+
+    def test_program_duration_and_fee_cannot_be_negative_or_zero(self):
+        form = FitnessProgramForm(
+            {
+                "name": "Strength",
+                "description": "Strength training",
+                "duration_weeks": 0,
+                "fee": "-1.00",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("duration_weeks", form.errors)
+        self.assertIn("fee", form.errors)
+
+    def test_class_duration_and_capacity_must_be_positive(self):
+        trainer = Trainer.objects.create(name="Coach", specialization="Strength")
+        form = FitnessClassForm(
+            {
+                "title": "Strength",
+                "trainer": trainer.pk,
+                "starts_at": "2030-01-01T10:00",
+                "duration_minutes": 0,
+                "capacity": 0,
+                "description": "",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("duration_minutes", form.errors)
+        self.assertIn("capacity", form.errors)
+
+    def test_invalid_program_submission_shows_errors_without_saving(self):
+        staff = User.objects.create_user(
+            username="staff",
+            password="test-pass-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(reverse("program_create"), {})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertFalse(FitnessProgram.objects.exists())
+
+    def test_invalid_registration_does_not_create_an_account(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "new-member",
+                "password1": "short",
+                "password2": "different",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="new-member").exists())
+
+
+class StaffAccessTests(TestCase):
+    def setUp(self):
+        self.member = User.objects.create_user(username="member", password="test-pass-123")
+        self.staff = User.objects.create_user(
+            username="staff",
+            password="test-pass-123",
+            is_staff=True,
+        )
+        self.staff_urls = (
+            "dashboard",
+            "member_list",
+            "attendance_list",
+            "trainer_create",
+            "program_create",
+            "class_create",
+        )
+
+    def test_regular_member_cannot_open_staff_pages(self):
+        self.client.force_login(self.member)
+
+        for url_name in self.staff_urls:
+            with self.subTest(url_name=url_name):
+                response = self.client.get(reverse(url_name))
+                self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_user_is_redirected_from_staff_pages(self):
+        response = self.client.get(reverse("member_list"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+
+    def test_staff_can_open_staff_pages(self):
+        self.client.force_login(self.staff)
+
+        for url_name in self.staff_urls:
+            with self.subTest(url_name=url_name):
+                response = self.client.get(reverse(url_name))
+                self.assertEqual(response.status_code, 200)
+
+
+class MemberWorkflowTests(TestCase):
+    def setUp(self):
+        self.member = User.objects.create_user(username="member", password="test-pass-123")
+        self.other_member = User.objects.create_user(username="other", password="test-pass-123")
+
+    def test_member_profile_is_created_and_updated_for_current_user(self):
+        self.client.force_login(self.member)
+        response = self.client.post(
+            reverse("member_profile"),
+            {
+                "phone": "555-0101",
+                "date_of_birth": "1990-01-02",
+                "emergency_contact": "Contact",
+            },
+        )
+
+        self.assertRedirects(response, reverse("member_profile"))
+        member = Member.objects.get(user=self.member)
+        self.assertEqual(member.phone, "555-0101")
+        self.assertFalse(Member.objects.filter(user=self.other_member).exists())
+
+    def test_member_can_only_see_own_progress(self):
+        own_entry = ProgressEntry.objects.create(
+            member=self.member,
+            recorded_on="2026-01-01",
+            notes="My progress",
+        )
+        ProgressEntry.objects.create(
+            member=self.other_member,
+            recorded_on="2026-01-01",
+            notes="Private progress",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(reverse("progress_list"))
+
+        self.assertEqual(list(response.context["entries"]), [own_entry])
+
+    def test_member_can_book_class_and_get_requests_do_not_book(self):
+        trainer = Trainer.objects.create(name="Coach", specialization="Strength")
+        fitness_class = FitnessClass.objects.create(
+            title="Strength",
+            trainer=trainer,
+            starts_at=timezone.now() + timedelta(days=1),
+            capacity=1,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(reverse("reserve_class", args=[fitness_class.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Reservation.objects.exists())
+
+        response = self.client.post(reverse("reserve_class", args=[fitness_class.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            Reservation.objects.filter(member=self.member, fitness_class=fitness_class).count(),
+            1,
+        )
+
+        self.client.post(reverse("reserve_class", args=[fitness_class.pk]))
+        self.assertEqual(Reservation.objects.filter(fitness_class=fitness_class).count(), 1)
+
+
+class ApiAccessTests(TestCase):
+    def setUp(self):
+        self.member = User.objects.create_user(username="member", password="test-pass-123")
+        self.staff = User.objects.create_user(
+            username="staff",
+            password="test-pass-123",
+            is_staff=True,
+        )
+        self.api = APIClient()
+
+    def test_catalog_api_is_public_and_member_writes_are_forbidden(self):
+        response = self.api.get("/api/programs/")
+        self.assertEqual(response.status_code, 200)
+
+        self.api.force_authenticate(user=self.member)
+        response = self.api.post(
+            "/api/programs/",
+            {"name": "Strength", "description": "Strength training"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_can_create_program_through_api(self):
+        self.api.force_authenticate(user=self.staff)
+        response = self.api.post(
+            "/api/programs/",
+            {"name": "Strength", "description": "Strength training"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["name"], "Strength")

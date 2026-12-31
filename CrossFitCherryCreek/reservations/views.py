@@ -1,6 +1,5 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
 from django.shortcuts import render, redirect, get_object_or_404
 from class_schedules.models import FitnessClass
 from .models import Reservation
