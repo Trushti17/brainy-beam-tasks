@@ -1,0 +1,1 @@
+// Add small client-side interactions here. Django handles form validation on the server.

@@ -1,0 +1,15 @@
+from django.conf import settings
+from django.db import models
+
+class ProgressEntry(models.Model):
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    recorded_on = models.DateField()
+    weight_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    body_fat_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-recorded_on"]
+
+    def __str__(self):
+        return f"{self.member} - {self.recorded_on}"

@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block content %}<h2>Members</h2><ul class="list-group">{% for m in members %}<li class="list-group-item">{{ m.user.username }} — {{ m.phone|default:"No phone" }}</li>{% empty %}<li class="list-group-item">No member profiles yet.</li>{% endfor %}</ul>{% endblock %}

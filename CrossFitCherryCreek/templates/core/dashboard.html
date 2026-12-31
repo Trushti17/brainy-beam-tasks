@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block content %}<h1>Dashboard</h1><p>Welcome, {{ user.username }}.</p>
+<div class="row g-3"><div class="col-md-4"><div class="card p-3"><h3>{{ member_count }}</h3>Members</div></div><div class="col-md-4"><div class="card p-3"><h3>{{ trainer_count }}</h3>Trainers</div></div><div class="col-md-4"><div class="card p-3"><h3>{{ reservation_count }}</h3>Reservations</div></div></div>
+<div class="mt-4"><a href="{% url 'member_list' %}">Members</a> · <a href="{% url 'attendance_list' %}">Attendance</a> · <a href="{% url 'my_reservations' %}">Reservations</a> · <a href="{% url 'progress_list' %}">My Progress</a></div>{% endblock %}

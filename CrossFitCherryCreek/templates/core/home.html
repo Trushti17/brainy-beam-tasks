@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Home | CrossFit Cherry Creek{% endblock %}
+{% block content %}
+<section class="hero rounded-4 p-5 text-white">
+ <h1 class="display-5 fw-bold">Build strength. Find your community.</h1>
+ <p class="lead">Manage your fitness journey, classes and progress in one place.</p>
+ <a class="btn btn-light btn-lg" href="{% url 'class_list' %}">Explore Classes</a>
+</section>
+<div class="row mt-4 g-3"><div class="col-md-4"><div class="card p-3 h-100"><h4>Expert Trainers</h4><p>Meet our coaching team.</p><a href="{% url 'trainer_list' %}">View trainers</a></div></div>
+<div class="col-md-4"><div class="card p-3 h-100"><h4>Fitness Programs</h4><p>Find a program that fits your goals.</p><a href="{% url 'program_list' %}">View programs</a></div></div>
+<div class="col-md-4"><div class="card p-3 h-100"><h4>Class Reservations</h4><p>Browse available classes and book a spot.</p><a href="{% url 'class_list' %}">View schedule</a></div></div></div>
+{% endblock %}
