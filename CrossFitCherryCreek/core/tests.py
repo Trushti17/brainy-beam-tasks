@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from class_schedules.forms import FitnessClassForm
 from class_schedules.models import FitnessClass
+from attendance.models import Attendance
 from fitness_programs.forms import FitnessProgramForm
 from fitness_programs.models import FitnessProgram
 from members.models import Member
@@ -211,6 +212,7 @@ class StaffAccessTests(TestCase):
             "dashboard",
             "member_list",
             "attendance_list",
+            "attendance_create",
             "trainer_create",
             "program_create",
             "class_create",
@@ -279,6 +281,57 @@ class StaffAccessTests(TestCase):
         ):
             with self.subTest(category=category):
                 self.assertContains(response, category)
+
+
+class AttendanceWorkflowTests(TestCase):
+    def setUp(self):
+        self.member = User.objects.create_user(username="attendance-member")
+        self.staff = User.objects.create_user(
+            username="attendance-staff",
+            is_staff=True,
+        )
+        self.client.force_login(self.staff)
+
+    def test_staff_can_record_and_view_attendance(self):
+        response = self.client.post(
+            reverse("attendance_create"),
+            {
+                "member": self.member.pk,
+                "date": "2027-01-01",
+                "present": "on",
+                "note": "Attended morning class",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("attendance_list"),
+            fetch_redirect_response=False,
+        )
+        attendance = Attendance.objects.get(member=self.member)
+        self.assertTrue(attendance.present)
+        self.assertEqual(attendance.note, "Attended morning class")
+
+        list_response = self.client.get(reverse("attendance_list"))
+        self.assertContains(list_response, "attendance-member")
+        self.assertContains(list_response, "Present")
+        self.assertContains(list_response, "Attendance saved")
+
+    def test_duplicate_member_date_attendance_is_rejected(self):
+        Attendance.objects.create(member=self.member, date="2027-01-01")
+
+        response = self.client.post(
+            reverse("attendance_create"),
+            {
+                "member": self.member.pk,
+                "date": "2027-01-01",
+                "present": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertEqual(Attendance.objects.filter(member=self.member).count(), 1)
 
 
 class MemberWorkflowTests(TestCase):

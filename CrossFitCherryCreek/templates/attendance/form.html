@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Record Attendance</h2>
+<form method="post" class="form-card">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="btn btn-primary" type="submit">Save Attendance</button>
+  <a class="btn btn-outline-secondary" href="{% url 'attendance_list' %}">Cancel</a>
+</form>
+{% endblock %}
