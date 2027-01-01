@@ -89,6 +89,61 @@ class FormValidationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username="new-member").exists())
+        self.assertContains(response, "Registration failed")
+
+    def test_login_success_and_failure_show_status_messages(self):
+        User.objects.create_user(
+            username="valid-member",
+            password="test-pass-123",
+            is_staff=True,
+        )
+
+        failed_response = self.client.post(
+            reverse("login"),
+            {"username": "valid-member", "password": "wrong-password"},
+        )
+        self.assertEqual(failed_response.status_code, 200)
+        self.assertContains(failed_response, "Login failed")
+
+        success_response = self.client.post(
+            reverse("login"),
+            {"username": "valid-member", "password": "test-pass-123"},
+        )
+        self.assertRedirects(
+            success_response,
+            reverse("dashboard"),
+            fetch_redirect_response=False,
+        )
+        followed_response = self.client.get(success_response.url)
+        self.assertContains(followed_response, "Login successful")
+
+    def test_member_login_and_registration_redirect_to_profile(self):
+        User.objects.create_user(username="existing-member", password="test-pass-123")
+
+        login_response = self.client.post(
+            reverse("login"),
+            {"username": "existing-member", "password": "test-pass-123"},
+        )
+        self.assertRedirects(
+            login_response,
+            reverse("member_profile"),
+            fetch_redirect_response=False,
+        )
+
+        self.client.logout()
+        register_response = self.client.post(
+            reverse("register"),
+            {
+                "username": "registered-member",
+                "password1": "Strong-pass-123",
+                "password2": "Strong-pass-123",
+            },
+        )
+        self.assertRedirects(
+            register_response,
+            reverse("member_profile"),
+            fetch_redirect_response=False,
+        )
 
 
 class StaffAccessTests(TestCase):

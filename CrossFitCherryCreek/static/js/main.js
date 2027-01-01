@@ -1,1 +1,6 @@
-// Add small client-side interactions here. Django handles form validation on the server.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll(".status-modal").forEach(function (modalElement) {
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+    modal.show();
+  });
+});
