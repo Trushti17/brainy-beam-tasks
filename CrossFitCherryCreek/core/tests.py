@@ -252,6 +252,10 @@ class MemberWorkflowTests(TestCase):
             Reservation.objects.filter(member=self.member, fitness_class=fitness_class).count(),
             1,
         )
+        schedule_response = self.client.get(reverse("class_list"))
+        self.assertContains(schedule_response, "Booking saved successfully")
+        self.assertContains(schedule_response, "Strength")
+        self.assertContains(schedule_response, "Coach")
 
         self.client.post(reverse("reserve_class", args=[fitness_class.pk]))
         self.assertEqual(Reservation.objects.filter(fitness_class=fitness_class).count(), 1)
