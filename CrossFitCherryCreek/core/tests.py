@@ -211,6 +211,7 @@ class StaffAccessTests(TestCase):
         self.staff_urls = (
             "dashboard",
             "member_list",
+            "member_add",
             "attendance_list",
             "attendance_create",
             "trainer_create",
@@ -281,6 +282,149 @@ class StaffAccessTests(TestCase):
         ):
             with self.subTest(category=category):
                 self.assertContains(response, category)
+
+
+class MemberRemovalTests(TestCase):
+    def setUp(self):
+        self.member_user = User.objects.create_user(
+            username="remove-me",
+            password="test-pass-123",
+        )
+        self.member = Member.objects.create(user=self.member_user)
+        self.staff = User.objects.create_user(
+            username="staff",
+            password="test-pass-123",
+            is_staff=True,
+        )
+        self.remove_url = reverse("member_remove", args=[self.member.pk])
+
+    def test_removal_requires_staff_and_confirmation(self):
+        response = self.client.get(self.remove_url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+
+        self.client.force_login(self.member_user)
+        response = self.client.get(self.remove_url)
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(self.member_user.is_active)
+
+        self.client.force_login(self.staff)
+        response = self.client.get(self.remove_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "attendance, reservations, and progress records will be preserved")
+        self.assertTrue(self.member_user.is_active)
+
+    def test_staff_can_deactivate_member_without_deleting_history(self):
+        ProgressEntry.objects.create(
+            member=self.member_user,
+            recorded_on="2027-01-01",
+            notes="Keep this record",
+        )
+        Attendance.objects.create(member=self.member_user, date="2027-01-01")
+        self.client.force_login(self.staff)
+
+        response = self.client.post(self.remove_url)
+
+        self.assertRedirects(
+            response,
+            reverse("member_list"),
+            fetch_redirect_response=False,
+        )
+        self.member_user.refresh_from_db()
+        self.assertFalse(self.member_user.is_active)
+        self.assertTrue(Member.objects.filter(pk=self.member.pk).exists())
+        self.assertTrue(ProgressEntry.objects.filter(member=self.member_user).exists())
+        self.assertTrue(Attendance.objects.filter(member=self.member_user).exists())
+        self.assertFalse(
+            self.client.get(reverse("member_list")).context["members"].filter(
+                pk=self.member.pk
+            ).exists()
+        )
+
+
+class MemberCreationTests(TestCase):
+    def setUp(self):
+        self.staff = User.objects.create_user(
+            username="member-creator",
+            password="test-pass-123",
+            is_staff=True,
+        )
+        self.client.force_login(self.staff)
+
+    def test_staff_can_create_member_account_and_profile(self):
+        response = self.client.post(
+            reverse("member_add"),
+            {
+                "username": "new-member",
+                "password1": "Member-Pass-123!",
+                "password2": "Member-Pass-123!",
+                "phone": "555-0101",
+                "date_of_birth": "1990-01-02",
+                "emergency_contact": "Emergency contact",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("member_list"),
+            fetch_redirect_response=False,
+        )
+        user = User.objects.get(username="new-member")
+        self.assertTrue(user.check_password("Member-Pass-123!"))
+        member = Member.objects.get(user=user)
+        self.assertEqual(member.phone, "555-0101")
+        self.assertEqual(member.date_of_birth.isoformat(), "1990-01-02")
+        self.assertEqual(member.emergency_contact, "Emergency contact")
+        members_page = self.client.get(reverse("member_list"))
+        self.assertContains(members_page, "new-member")
+        self.assertNotContains(members_page, "Add Member")
+
+    def test_staff_profile_route_opens_add_form_and_members_keep_profile(self):
+        members_page = self.client.get(reverse("member_list"))
+        self.assertNotContains(members_page, "Add Member")
+
+        profile_page = self.client.get(reverse("member_profile"))
+        self.assertRedirects(
+            profile_page,
+            reverse("member_add"),
+            fetch_redirect_response=False,
+        )
+
+        member_user = User.objects.create_user(username="regular-member")
+        self.client.force_login(member_user)
+        profile_page = self.client.get(reverse("member_profile"))
+        self.assertEqual(profile_page.status_code, 200)
+        self.assertContains(profile_page, "My Member Profile")
+        self.assertNotContains(profile_page, "Add Member")
+
+    def test_invalid_member_creation_does_not_create_account(self):
+        response = self.client.post(
+            reverse("member_add"),
+            {
+                "username": "invalid-member",
+                "password1": "short",
+                "password2": "different",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertFalse(User.objects.filter(username="invalid-member").exists())
+
+    def test_similar_password_error_is_shown_in_popup(self):
+        response = self.client.post(
+            reverse("member_add"),
+            {
+                "username": "Ritu2026",
+                "password1": "Ritu2026",
+                "password2": "Ritu2026",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "too similar to the username")
+        self.assertContains(response, 'role="dialog"')
+        self.assertFalse(User.objects.filter(username="Ritu2026").exists())
 
 
 class AttendanceWorkflowTests(TestCase):

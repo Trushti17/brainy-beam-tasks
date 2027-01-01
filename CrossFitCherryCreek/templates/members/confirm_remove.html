@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+  <h2>Remove Member</h2>
+  <p>Remove <strong>{{ member.user.username }}</strong> from the active members list?</p>
+  <p>Their account will be deactivated, so they cannot log in. Their profile, attendance, reservations, and progress records will be preserved.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Confirm Remove</button>
+    <a class="btn btn-outline-secondary" href="{% url 'member_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

@@ -6,7 +6,7 @@ A Django project for a gym’s public pages, member accounts, class reservations
 
 - Visitors can browse active trainers, programs, and classes.
 - Members can register, manage their own profile, reserve classes, and record their own progress.
-- Staff users can manage trainers, programs, and classes, and view member and attendance records.
+- Staff users can add and deactivate members, manage trainers, programs, and classes, and record and view attendance.
 - Trainer records are currently managed by staff; separate trainer sign-in and trainer-owned schedules are not part of this Week 1 setup.
 - A data migration seeds seven sample trainers; fitness program names and class titles use dropdowns for CrossFit Training, Yoga & Fitness, Strength Training, and Weight Loss.
 
