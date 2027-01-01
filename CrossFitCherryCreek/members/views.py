@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from .forms import MemberForm
@@ -11,7 +12,9 @@ def profile(request):
         form = MemberForm(request.POST, instance=member)
         if form.is_valid():
             form.save()
+            messages.success(request, "Member data saved successfully.")
             return redirect("member_profile")
+        messages.error(request, "Member data could not be saved. Please correct the form errors.")
     else:
         form = MemberForm(instance=member)
     return render(request, "members/profile.html", {"form": form})

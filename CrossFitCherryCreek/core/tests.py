@@ -202,9 +202,15 @@ class MemberWorkflowTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("member_profile"))
+        self.assertRedirects(
+            response,
+            reverse("member_profile"),
+            fetch_redirect_response=False,
+        )
         member = Member.objects.get(user=self.member)
         self.assertEqual(member.phone, "555-0101")
+        profile_response = self.client.get(reverse("member_profile"))
+        self.assertContains(profile_response, "Member data saved successfully")
         self.assertFalse(Member.objects.filter(user=self.other_member).exists())
 
     def test_member_can_only_see_own_progress(self):
