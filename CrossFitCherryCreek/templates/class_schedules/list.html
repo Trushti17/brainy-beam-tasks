@@ -1,1 +1,37 @@
-{% extends "base.html" %}{% block content %}<div class="d-flex justify-content-between"><h2>Class Schedule</h2>{% if user.is_staff %}<a class="btn btn-primary" href="{% url 'class_create' %}">Add Class</a>{% endif %}</div><div class="table-responsive"><table class="table table-striped"><thead><tr><th>Class</th><th>Trainer</th><th>Starts</th><th>Capacity</th><th></th></tr></thead><tbody>{% for c in classes %}<tr><td>{{ c.title }}</td><td>{{ c.trainer.name }}</td><td>{{ c.starts_at }}</td><td>{{ c.capacity }}</td><td>{% if user.is_authenticated %}<form method="post" action="{% url 'reserve_class' c.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Book</button></form>{% else %}<a href="{% url 'login' %}">Login to book</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">No classes scheduled.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends "base.html" %}{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h2>Class Schedule</h2>
+    <p class="text-muted mb-0">Choose a class, trainer, start time, and available capacity.</p>
+  </div>
+  {% if user.is_staff %}<a class="btn btn-primary" href="{% url 'class_create' %}">Add Class</a>{% endif %}
+</div>
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead><tr><th>Class</th><th>Trainer</th><th>Starts</th><th>Duration</th><th>Capacity</th><th></th></tr></thead>
+    <tbody>
+    {% for c in classes %}
+    <tr>
+      <td>{{ c.title }}</td>
+      <td>{{ c.trainer.name }}</td>
+      <td>{{ c.starts_at|date:"d M Y, H:i" }}</td>
+      <td>{{ c.duration_minutes }} minutes</td>
+      <td>{{ c.capacity }}</td>
+      <td>
+        {% if user.is_authenticated %}
+        <form method="post" action="{% url 'reserve_class' c.id %}">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-outline-primary">Book This Class</button>
+        </form>
+        {% else %}
+        <a class="btn btn-sm btn-primary" href="{% url 'login' %}">Login to Book</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">No classes scheduled.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -111,13 +111,13 @@ class FormValidationTests(TestCase):
         )
         self.assertRedirects(
             success_response,
-            reverse("dashboard"),
+            reverse("class_list"),
             fetch_redirect_response=False,
         )
         followed_response = self.client.get(success_response.url)
         self.assertContains(followed_response, "Login successful")
 
-    def test_member_login_and_registration_redirect_to_profile(self):
+    def test_member_login_and_registration_redirect_to_class_schedule(self):
         User.objects.create_user(username="existing-member", password="test-pass-123")
 
         login_response = self.client.post(
@@ -126,7 +126,7 @@ class FormValidationTests(TestCase):
         )
         self.assertRedirects(
             login_response,
-            reverse("member_profile"),
+            reverse("class_list"),
             fetch_redirect_response=False,
         )
 
@@ -141,7 +141,7 @@ class FormValidationTests(TestCase):
         )
         self.assertRedirects(
             register_response,
-            reverse("member_profile"),
+            reverse("class_list"),
             fetch_redirect_response=False,
         )
 

@@ -17,9 +17,7 @@ class LoginView(DjangoLoginView):
         return super().form_invalid(form)
 
     def get_success_url(self):
-        if self.request.user.is_staff:
-            return super().get_success_url()
-        return "/members/profile/"
+        return "/classes/"
 
 
 def register(request):
@@ -29,7 +27,7 @@ def register(request):
             user = form.save()
             login(request, user)
             messages.success(request, "Your account has been created.")
-            return redirect("member_profile")
+            return redirect("class_list")
         messages.error(request, "Registration failed. Please correct the highlighted form errors.")
     else:
         form = UserCreationForm()
