@@ -210,7 +210,9 @@ class MemberWorkflowTests(TestCase):
         member = Member.objects.get(user=self.member)
         self.assertEqual(member.phone, "555-0101")
         profile_response = self.client.get(reverse("member_profile"))
-        self.assertContains(profile_response, "Member data saved successfully")
+        self.assertContains(profile_response, "Your member record was saved successfully")
+        self.assertContains(profile_response, "555-0101")
+        self.assertContains(profile_response, "Contact")
         self.assertFalse(Member.objects.filter(user=self.other_member).exists())
 
     def test_member_can_only_see_own_progress(self):

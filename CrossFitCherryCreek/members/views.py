@@ -11,8 +11,16 @@ def profile(request):
     if request.method == "POST":
         form = MemberForm(request.POST, instance=member)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Member data saved successfully.")
+            member = form.save()
+            messages.success(
+                request,
+                (
+                    f"Your member record was saved successfully for "
+                    f"{request.user.username}. Phone: {member.phone or 'Not provided'}, "
+                    f"Date of birth: {member.date_of_birth or 'Not provided'}, "
+                    f"Emergency contact: {member.emergency_contact or 'Not provided'}."
+                ),
+            )
             return redirect("member_profile")
         messages.error(request, "Member data could not be saved. Please correct the form errors.")
     else:
