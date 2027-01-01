@@ -35,7 +35,7 @@ class FormValidationTests(TestCase):
     def test_program_duration_and_fee_cannot_be_negative_or_zero(self):
         form = FitnessProgramForm(
             {
-                "name": "Strength",
+                "name": "Strength Training",
                 "description": "Strength training",
                 "duration_weeks": 0,
                 "fee": "-1.00",
@@ -47,10 +47,10 @@ class FormValidationTests(TestCase):
         self.assertIn("fee", form.errors)
 
     def test_class_duration_and_capacity_must_be_positive(self):
-        trainer = Trainer.objects.create(name="Coach", specialization="Strength")
+        trainer = Trainer.objects.create(name="Coach", specialization="Strength Training")
         form = FitnessClassForm(
             {
-                "title": "Strength",
+                "title": "Strength Training",
                 "trainer": trainer.pk,
                 "starts_at": "2030-01-01T10:00",
                 "duration_minutes": 0,
@@ -62,6 +62,54 @@ class FormValidationTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("duration_minutes", form.errors)
         self.assertIn("capacity", form.errors)
+
+    def test_class_form_rejects_unknown_title(self):
+        trainer = Trainer.objects.create(name="Coach", specialization="Strength")
+        form = FitnessClassForm(
+            {
+                "title": "Unlisted Class",
+                "trainer": trainer.pk,
+                "starts_at": "2030-01-01T10:00",
+                "duration_minutes": 60,
+                "capacity": 15,
+                "description": "",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("title", form.errors)
+
+    def test_class_form_filters_trainers_by_class_category(self):
+        expected_trainers = {
+            "CrossFit Training": ["Priya Desai", "Rahul Sharma"],
+            "Yoga & Fitness": ["Mittal Sharma"],
+            "Strength Training": ["Karan Shah", "Sita Rathod"],
+            "Weight Loss": ["Arjun Mehta", "Neha Joshi"],
+        }
+
+        for category, expected in expected_trainers.items():
+            with self.subTest(category=category):
+                form = FitnessClassForm({"title": category})
+                actual = list(
+                    form.fields["trainer"].queryset.values_list("name", flat=True)
+                )
+                self.assertEqual(actual, expected)
+
+    def test_class_form_rejects_trainer_from_another_category(self):
+        crossfit_trainer = Trainer.objects.get(name="Rahul Sharma")
+        form = FitnessClassForm(
+            {
+                "title": "Yoga & Fitness",
+                "trainer": crossfit_trainer.pk,
+                "starts_at": "2030-01-01T10:00",
+                "duration_minutes": 60,
+                "capacity": 15,
+                "description": "",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("trainer", form.errors)
 
     def test_invalid_program_submission_shows_errors_without_saving(self):
         staff = User.objects.create_user(
@@ -104,6 +152,11 @@ class FormValidationTests(TestCase):
         )
         self.assertEqual(failed_response.status_code, 200)
         self.assertContains(failed_response, "Login failed")
+        self.assertContains(failed_response, 'role="dialog"')
+        self.assertNotContains(
+            failed_response,
+            "Please enter a correct username and password.",
+        )
 
         success_response = self.client.post(
             reverse("login"),
@@ -184,6 +237,48 @@ class StaffAccessTests(TestCase):
             with self.subTest(url_name=url_name):
                 response = self.client.get(reverse(url_name))
                 self.assertEqual(response.status_code, 200)
+
+    def test_class_form_lists_title_choices_and_seeded_trainers(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("class_create"))
+
+        self.assertContains(response, '<select name="title"', html=False)
+        self.assertContains(response, '<select name="trainer"', html=False)
+        for title in (
+            "CrossFit Training",
+            "Yoga &amp; Fitness",
+            "Strength Training",
+            "Weight Loss",
+        ):
+            with self.subTest(title=title):
+                self.assertContains(response, title)
+        for name in (
+            "Rahul Sharma",
+            "Mittal Sharma",
+            "Sita Rathod",
+            "Arjun Mehta",
+            "Priya Desai",
+            "Karan Shah",
+            "Neha Joshi",
+        ):
+            with self.subTest(trainer=name):
+                self.assertContains(response, name)
+
+    def test_program_form_uses_fitness_category_dropdown(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("program_create"))
+
+        self.assertContains(response, '<select name="name"', html=False)
+        for category in (
+            "CrossFit Training",
+            "Yoga &amp; Fitness",
+            "Strength Training",
+            "Weight Loss",
+        ):
+            with self.subTest(category=category):
+                self.assertContains(response, category)
 
 
 class MemberWorkflowTests(TestCase):
@@ -278,7 +373,7 @@ class ApiAccessTests(TestCase):
         self.api.force_authenticate(user=self.member)
         response = self.api.post(
             "/api/programs/",
-            {"name": "Strength", "description": "Strength training"},
+            {"name": "Strength Training", "description": "Strength training"},
             format="json",
         )
         self.assertEqual(response.status_code, 403)
@@ -287,9 +382,9 @@ class ApiAccessTests(TestCase):
         self.api.force_authenticate(user=self.staff)
         response = self.api.post(
             "/api/programs/",
-            {"name": "Strength", "description": "Strength training"},
+            {"name": "Strength Training", "description": "Strength training"},
             format="json",
         )
 
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data["name"], "Strength")
+        self.assertEqual(response.data["name"], "Strength Training")

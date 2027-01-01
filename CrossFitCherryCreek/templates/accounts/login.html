@@ -1,1 +1,18 @@
-{% extends "base.html" %}{% block content %}<h2>Login</h2><form method="post" class="form-card">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Login</button></form>{% endblock %}
+{% extends "base.html" %}{% block content %}
+<h2>Login</h2>
+<form method="post" class="form-card">
+  {% csrf_token %}
+  {% for hidden_field in form.hidden_fields %}{{ hidden_field }}{% endfor %}
+  <p>
+    {{ form.username.label_tag }}
+    {{ form.username }}
+    {{ form.username.errors }}
+  </p>
+  <p>
+    {{ form.password.label_tag }}
+    {{ form.password }}
+    {{ form.password.errors }}
+  </p>
+  <button class="btn btn-primary">Login</button>
+</form>
+{% endblock %}
